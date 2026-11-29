@@ -5,10 +5,13 @@ Guards for the 2026-10-04 URL restructure: type pages under /work/, Edits under
     python3 -m unittest discover tests
 """
 
+import contextlib
 import glob
+import io
 import os
 import json
 import re
+import sqlite3
 import sys
 import unittest
 from pathlib import Path
@@ -22,6 +25,8 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 import site_sections  # noqa: E402
 import generate_brand_pages  # noqa: E402
+import check_edit_picks  # noqa: E402
+import generate_look_pages  # noqa: E402
 
 # While Houses and the architect pages are hidden (scraper/site_sections.py) their pages do not exist and their tests are skipped;
 # HiddenHousesTests below checks that they really are gone.
@@ -1053,6 +1058,15 @@ class PhotoSafetyTests(unittest.TestCase):
         self.assertIn("check_curated_images.py", (ROOT / ".github" / "workflows" / "check_links.yml").read_text())
 
 
+def _live_look_pieces(look):
+    conn = sqlite3.connect(ROOT / "data" / "formground.db")
+    conn.row_factory = sqlite3.Row
+    with contextlib.redirect_stdout(io.StringIO()):
+        pieces = generate_look_pages.resolve(look, conn)
+    conn.close()
+    return pieces
+
+
 class LookEditTests(unittest.TestCase):
     """Look Edits (data/looks.json, generate_look_pages.py): a room from pieces by different makers, on one grid board."""
 
@@ -1066,7 +1080,10 @@ class LookEditTests(unittest.TestCase):
         self.assertGreaterEqual(len(self.looks), 2)
         for look in self.looks:
             page = (DOCS / "edits" / f"{look['slug']}.html").read_text()
-            n = len(look["picks"])
+            # a piece whose page the maker removes is left out (check_edit_picks.py reports it): that must not fail the
+            # tests, which would stop the daily publish
+            n = len(_live_look_pieces(look))
+            self.assertGreaterEqual(n, generate_look_pages.MIN_PIECES, look["slug"])
             self.assertEqual(len(re.findall(r'<a class="look-tile', page)), n, look["slug"])
             self.assertEqual(len(re.findall(r'<p class="look-role">', page)), n, look["slug"])
             self.assertEqual(page.count('<a class="card"'), n, look["slug"])
@@ -1100,6 +1117,102 @@ class LookEditTests(unittest.TestCase):
             self.assertIn("grid-template-columns: repeat(12, 1fr)", page)
             self.assertIn("gap: 8px", page)
             self.assertIn('<p class="eyebrow">Edit &middot; ', page)
+
+
+class LookBoardGapTests(unittest.TestCase):
+    """A room Edit whose pick is gone: the tiles beside it widen, so the board has no hole."""
+
+    LOOK = {"picks": [{"slot": s} for s in "abcdefg"],
+            "areas": {"a": [1, 7, 1, 2], "b": [7, 10, 1, 2], "c": [10, 13, 1, 2],
+                      "d": [1, 4, 2, 3], "e": [4, 7, 2, 3], "f": [7, 10, 2, 3], "g": [10, 13, 2, 3]}}
+
+    def _areas(self, gone):
+        return generate_look_pages.close_gaps(self.LOOK, [(p, None) for p in self.LOOK["picks"] if p["slot"] not in gone])
+
+    def test_a_full_board_is_left_as_designed(self):
+        self.assertEqual(self._areas(""), self.LOOK["areas"])
+
+    def test_the_rest_of_the_row_shares_the_space_and_other_rows_stay(self):
+        areas = self._areas("g")
+        self.assertEqual([areas[s][:2] for s in "def"], [[1, 5], [5, 9], [9, 13]])
+        self.assertEqual([areas[s] for s in "abc"], [self.LOOK["areas"][s] for s in "abc"])
+
+    def test_widths_stay_in_proportion_and_fill_every_column(self):
+        for gone in ("a", "b", "d", "ae", "df", "bcg"):
+            areas = self._areas(gone)
+            for row in (1, 2):
+                columns = sorted(c for a in areas.values() if a[2] == row for c in range(a[0], a[1]))
+                self.assertEqual(columns, list(range(1, 13)), (gone, row))
+        areas = self._areas("c")
+        self.assertGreater(areas["a"][1] - areas["a"][0], areas["b"][1] - areas["b"][0])     # the sofa stays the wide one
+
+    def test_every_built_board_fills_each_of_its_rows(self):
+        for look in json.loads((ROOT / "data" / "looks.json").read_text()):
+            areas = generate_look_pages.close_gaps(look, _live_look_pieces(look))
+            designed = {(c, r) for a in look["areas"].values() for c in range(a[0], a[1]) for r in range(a[2], a[3])}
+            filled = {(c, r) for a in areas.values() for c in range(a[0], a[1]) for r in range(a[2], a[3])}
+            self.assertEqual(filled, designed, look["slug"])
+
+
+class CheckEditPicksTests(unittest.TestCase):
+    """check_edit_picks.py: which hand-picked pieces are gone, and what could replace them."""
+
+    def setUp(self):
+        self.conn = sqlite3.connect(":memory:")
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("CREATE TABLE products (brand, product_name, product_url, image_url, category, link_dead)")
+        for row in [("Hope", "Atoll bowl", "https://x/atoll", "a.jpg", "Bowls", 1),
+                    ("Hope", "Reef bowl", "https://x/reef", "r.jpg", "Bowls", 0),
+                    ("Hope", "Side table", "https://x/table", "t.jpg", "Tables", 0),
+                    ("Pinch", "Remu wall light whisky", "https://x/remu", "w.jpg", "Lighting", 0),
+                    ("Pinch", "Kept lamp", "https://x/kept", "k.jpg", "Lighting", 0)]:
+            self.conn.execute("INSERT INTO products VALUES (?,?,?,?,?,?)", row)
+
+    def _pick(self, **extra):
+        return {"edit": "room", "title": "A room", "file": "data/looks.json", "role": "pick", **extra}
+
+    def test_a_removed_page_a_rename_and_a_lost_photo_are_listed_and_live_pieces_are_not(self):
+        gone = check_edit_picks.find_gone(self.conn, [
+            self._pick(brand="Hope", name="Atoll bowl"), self._pick(brand="Pinch", name="Remu wall light whiskey"),
+            self._pick(image="old.jpg"), self._pick(brand="Pinch", name="Kept lamp"), self._pick(image="k.jpg")])
+        self.assertEqual([g["why"] for g in gone],
+                         [check_edit_picks.GONE_PAGE, check_edit_picks.NOT_FOUND, check_edit_picks.PHOTO_NOT_FOUND])
+        self.assertEqual([n for n, _ in gone[0]["options"]], ["Reef bowl"])                     # same maker, same category
+        self.assertEqual([n for n, _ in gone[1]["options"]], ["Remu wall light whisky"])        # the likely rename
+
+    def test_a_piece_used_twice_in_an_edit_is_listed_once_with_both_roles(self):
+        gone = check_edit_picks.find_gone(self.conn, [
+            self._pick(brand="Hope", name="Atoll bowl"), {**self._pick(brand="Hope", name="Atoll bowl"), "role": "hub tile"}])
+        self.assertEqual([g["roles"] for g in gone], [["pick", "hub tile"]])
+
+    def test_the_report_is_empty_when_nothing_is_gone_and_cannot_mention_anyone(self):
+        self.assertEqual(check_edit_picks.report([]), "")
+        text = check_edit_picks.report(check_edit_picks.find_gone(self.conn, [self._pick(brand="Hope", name="Lamp @someone")]))
+        self.assertIn("https://formground.com/edits/room.html", text)
+        self.assertNotIn("@", text)
+
+    def test_a_name_standing_for_several_colours_is_not_gone_when_the_page_builder_matched_it(self):
+        shown = {"brand": "Tim", "product_name": "Pressure Stool", "link_dead": 0, "image_url": "s.jpg", "category": "Stools"}
+        self.assertEqual(check_edit_picks.find_gone(self.conn, [self._pick(brand="Tim", name="Pressure Stool", shown=shown)]), [])
+
+    def test_the_list_agrees_with_the_cards_on_each_hand_picked_themed_page(self):
+        import generate_themed_edit_pages as themed
+        conn = sqlite3.connect(ROOT / "data" / "formground.db")
+        conn.row_factory = sqlite3.Row
+        picks = list(check_edit_picks.hand_picks())
+        gone = check_edit_picks.find_gone(conn, picks)
+        conn.close()
+        for theme in themed.THEMES:
+            if not theme.get("picks"):
+                continue
+            absent = [g for g in gone if g["edit"] == theme["slug"] and "hand pick" in g["roles"]
+                      and g["why"] == check_edit_picks.NOT_FOUND]
+            page = (DOCS / "edits" / f"{theme['slug']}.html").read_text()
+            self.assertEqual(page.count('<a class="card"'), len(theme["picks"]) - len(absent), theme["slug"])
+
+    def test_all_three_kinds_of_edit_are_checked(self):
+        files = {p["file"] for p in check_edit_picks.hand_picks()}
+        self.assertEqual(files, {"data/looks.json", "scraper/generate_themed_edit_pages.py", "data/creator_texts.json"})
 
 
 class FooterOrderTests(unittest.TestCase):

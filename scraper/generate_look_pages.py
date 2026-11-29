@@ -6,7 +6,8 @@ equal-height tiles beneath), then each piece as the standard product card with i
 
 The board is a 12-column grid with 8px gaps and every piece in its own box (see project-docs/Site_Patterns.md, "Look boards").
 Each look sets its own tile areas, so it can vary; the gaps, the box style and the card row beneath stay the same.
-A pick that no longer exists (a maker removed the page) is skipped; a look with fewer than six pieces left is not built.
+A pick that no longer exists (a maker removed the page) is skipped, and the other tiles in its row widen so the board has no
+hole; check_edit_picks.py reports it, for a replacement to be chosen. A look with fewer than six pieces left is not built.
 
 Run after generate_edits_page.py (it appends to the sitemap):
     python3 generate_look_pages.py
@@ -86,6 +87,38 @@ def hub_item(look, conn):
     return row["image_url"], look["hub"].get("position"), (row["product_name"], row["brand"], row["product_url"])
 
 
+def close_gaps(look, pieces):
+    """{slot: [col0, col1, row0, row1]} for the pieces still here. When a pick is gone, the tiles that sat side by side with it
+    (same rows, no space between) share its columns, each in proportion to its own width, so no single photo is stretched to
+    twice its shape. A tile with nothing beside it in its rows leaves its place empty."""
+    present = {p["slot"] for p, _ in pieces}
+    areas = {slot: list(area) for slot, area in look["areas"].items() if slot in present}
+    bands = {}
+    for pick in look["picks"]:
+        c0, c1, r0, r1 = look["areas"][pick["slot"]]
+        bands.setdefault((r0, r1), []).append((c0, c1, pick["slot"]))
+    for tiles in bands.values():
+        runs = []
+        for tile in sorted(tiles):
+            if runs and runs[-1][-1][1] == tile[0]:
+                runs[-1].append(tile)
+            else:
+                runs.append([tile])
+        for run in runs:
+            kept = [t for t in run if t[2] in present]
+            if not kept or len(kept) == len(run):
+                continue
+            start, end = run[0][0], run[-1][1]
+            kept_width = sum(c1 - c0 for c0, c1, _ in kept)
+            left, filled = start, 0
+            for c0, c1, slot in kept:
+                filled += c1 - c0
+                right = start + round((end - start) * filled / kept_width)
+                areas[slot][0], areas[slot][1] = left, right
+                left = right
+    return areas
+
+
 def _tile_html(pick, row, area):
     c0, c1, r0, r1 = area
     contain = pick.get("fit") == "contain"
@@ -103,7 +136,8 @@ def render(look, pieces):
     url = f"{SITE_URL}/edits/{slug}.html"
     seo_title = fit_title(f"{title}: an Edit", title)
     description = look["description"]
-    tiles = "".join(_tile_html(p, r, look["areas"][p["slot"]]) for p, r in pieces)
+    areas = close_gaps(look, pieces)
+    tiles = "".join(_tile_html(p, r, areas[p["slot"]]) for p, r in pieces)
     cards = "".join(f'<div class="look-item"><p class="look-role">{html.escape(p["label"])}</p>'
                     f'{product_card_html(r, show_brand=True, share=True)}</div>' for p, r in pieces)
     breadcrumb = json.dumps({

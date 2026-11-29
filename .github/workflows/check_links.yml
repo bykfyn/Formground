@@ -21,6 +21,7 @@ on:
 # without it the push was refused on every run since at least 7 Oct and the flags were never saved).
 permissions:
   contents: write
+  issues: write    # for the "Edit pieces to replace" issue below
 
 jobs:
   check-links:
@@ -53,6 +54,25 @@ jobs:
           git diff --quiet --cached || git commit -m "Update link-check flags and regenerate brand pages"
           git pull --rebase
           git push
+
+      # A hand-picked piece in an Edit can go when its page does. This keeps one GitHub issue listing what is gone, with
+      # possible replacements: opened when something goes, commented on only when the list changes, closed when it is empty.
+      - name: Report hand-picked Edit pieces that are gone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          list="$RUNNER_TEMP/edit_picks.md"
+          python scraper/check_edit_picks.py --report "$list"
+          title="Edit pieces to replace"
+          existing=$(gh issue list --search "\"$title\" in:title" --state open --json number --jq '.[0].number')
+          if [ ! -s "$list" ]; then
+            if [ -n "$existing" ]; then gh issue close "$existing" --comment "Every hand-picked piece is back or replaced."; fi
+          elif [ -z "$existing" ]; then
+            gh issue create --title "$title" --body-file "$list"
+          elif [ "$(gh issue view "$existing" --json body --jq .body | tr -d '\r')" != "$(cat "$list")" ]; then
+            gh issue edit "$existing" --body-file "$list"
+            gh issue comment "$existing" --body "The list of missing pieces has changed. The description above is up to date."
+          fi
 
       # After the save, so a broken photo never stops the flags being saved: this step only turns the run red.
       - name: Check the photos on the home page, hub and Edits
