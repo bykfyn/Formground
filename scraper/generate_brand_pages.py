@@ -1219,6 +1219,30 @@ def render_galleries_section(name, galleries):
 MIN_STOCKISTS_SHOWN = 2
 
 
+# A long list folds (2026-11-27): above STOCKISTS_FOLD_OVER pills, STOCKISTS_SHOWN show and the rest sit behind "and N more".
+# Shorter lists stay whole, so nobody clicks to see one or two extra.
+STOCKISTS_FOLD_OVER = 8
+STOCKISTS_SHOWN = 6
+
+
+def split_stockists(stockist_groups):
+    """(shown, folded) for a long list. The shown pills take one stockist per country in turn, the countries with the most
+    stockists first, so the visible few are not all from one place. The folded ones are ordered by country, then name, to be
+    easy to scan. A stockist with no country comes after the others in both."""
+    by_country = {}
+    for group in stockist_groups:
+        by_country.setdefault(group[1][0].get("country", ""), []).append(group)
+    queues = [list(by_country[c]) for c in sorted(by_country, key=lambda c: (not c, -len(by_country[c]), c))]
+    shown = []
+    while len(shown) < STOCKISTS_SHOWN and any(queues):
+        for queue in queues:
+            if queue and len(shown) < STOCKISTS_SHOWN:
+                shown.append(queue.pop(0))
+    folded = [group for queue in queues for group in queue]
+    folded.sort(key=lambda g: (not g[1][0].get("country", ""), g[1][0].get("country", ""), g[0].casefold()))
+    return shown, folded
+
+
 def render_stockist_section(brand, stockist_groups):
     """
     "Where to buy" - a real, free fact (which real stockists carry this
@@ -1229,20 +1253,27 @@ def render_stockist_section(brand, stockist_groups):
     """
     if not stockist_groups or len(stockist_groups) < MIN_STOCKISTS_SHOWN:
         return ""
-    items = "\n".join(_brand_stockist_item(name, locations) for name, locations in stockist_groups)
+    shown, folded = split_stockists(stockist_groups) if len(stockist_groups) > STOCKISTS_FOLD_OVER else (stockist_groups, [])
+    items = "\n".join(_brand_stockist_item(name, locations) for name, locations in shown)
+    more = ""
+    if folded:
+        rest = "\n".join(_brand_stockist_item(name, locations) for name, locations in folded)
+        more = (f'\n    <details class="more-fold"><summary>and {len(folded)} more</summary>'
+                f'\n    <div class="stockist-row">\n{rest}\n    </div></details>')
     return f"""
   <section class="brand-section">
     <p class="brand-section-title">Where to buy {html.escape(brand)}</p>
     <div class="stockist-row">
 {items}
-    </div>
+    </div>{more}
   </section>"""
 
 
-BRAND_DESIGNERS_CSS = """
-  .designer-more { margin-top: 18px; }
-  .designer-more summary { font-size: 13px; color: var(--text-accent); cursor: pointer; }
-  .designer-more[open] summary { margin-bottom: 16px; }
+# The "and N more" line under a folded list (designer cards, stockist pills)
+MORE_FOLD_CSS = """
+  .more-fold { margin-top: 18px; }
+  .more-fold summary { font-size: 13px; color: var(--text-accent); cursor: pointer; }
+  .more-fold[open] summary { margin-bottom: 16px; }
 """
 
 # "Makers like X" (mockup v3, 2026-10-19): matched through the work. Each maker is described by which /work/ types their
@@ -1408,7 +1439,7 @@ def render_designers_section(brand, designers):
     cards = "".join(_designer_card(*d) for d in shown)
     more = ""
     if rest:
-        more = (f'\n    <details class="designer-more"><summary>and {len(rest)} more</summary>'
+        more = (f'\n    <details class="more-fold"><summary>and {len(rest)} more</summary>'
                 f'\n    <div class="like-grid">{"".join(_designer_card(*d) for d in rest)}\n    </div></details>')
     return f"""
   <section class="brand-section">
@@ -1697,7 +1728,7 @@ def render_brand_page(brand, slug, brand_url, products, umbrellas, country=None,
 <script type="application/ld+json">{breadcrumb_json}</script>
 <link rel="stylesheet" href="/site.css">
 <link rel="stylesheet" href="{ICONS_CSS}">
-<style>{PAGE_CSS}{BRAND_DESIGNERS_CSS if designers_section else ''}{BRAND_SIMILAR_CSS if similar_section or designers_section else ''}</style>
+<style>{PAGE_CSS}{MORE_FOLD_CSS if 'class="more-fold"' in designers_section + stockist_section else ''}{BRAND_SIMILAR_CSS if similar_section or designers_section else ''}</style>
 {f"<script>{EXPLORE_HEAD_JS}</script>" if use_explore else ""}
 {creator_texts.style_tag("makers", slug) if page == 1 else ""}
 </head>

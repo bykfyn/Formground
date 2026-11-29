@@ -222,8 +222,9 @@ white title on the photo: it is a deliberate hero collage, with no shading at re
 - Every card links straight to the maker's own site; nothing is sold or held on Formground.
 - The share button (bottom-right of the photo; native share sheet or copy text + link) is on every card of the Work page, the
   type pages, the Edit pages and the maker pages. Its styles live once in `work-results.css` (SHARE-BTN markers) and are
-  embedded in PAGE_CSS; behaviour is `share.js`. Maker pages no longer show a "Where to buy" section (switch
-  `maker_stockists` in site_sections.py; the Marketplace page lists stockists in full).
+  embedded in PAGE_CSS; behaviour is `share.js`. Maker pages show "Where to buy" from two stockists up, as pills that go straight to the
+  stockist's site. Above eight, six show (one per country in turn, the countries with most stockists first) and the rest sit
+  behind "and N more", by country then name.
 
 ## 4. Photos
 

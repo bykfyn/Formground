@@ -258,6 +258,33 @@ class StructureTests(unittest.TestCase):
                 self.assertEqual(n, 0, f)
         self.assertGreater(with_section, 0)
 
+    def test_where_to_buy_folds_only_lists_longer_than_eight(self):
+        folded_pages = 0
+        for path in glob.glob(str(DOCS / "brands" / "*.html")):
+            page, name = Path(path).read_text(), os.path.basename(path)
+            if '<p class="brand-section-title">Where to buy' not in page:
+                continue
+            start = page.index('<p class="brand-section-title">Where to buy')
+            section = page[start:page.index("</section>", start)]
+            total = section.count('class="stockist-item"')
+            if total <= 8:
+                self.assertNotIn("<details", section, name)
+                continue
+            folded_pages += 1
+            self.assertEqual(section.split("<details")[0].count('class="stockist-item"'), 6, name)
+            self.assertIn(f"<summary>and {total - 6} more</summary>", section, name)
+            self.assertIn(".more-fold summary", page, name)             # the line's style travels with it
+        self.assertGreater(folded_pages, 0)
+
+    def test_the_visible_stockists_are_spread_over_countries(self):
+        sys.path.insert(0, str(DOCS.parent / "scraper"))
+        import generate_brand_pages as gbp
+        group = lambda name, country: (name, [{"name": name, "country": country, "website": "https://example.com"}])
+        groups = [group(f"se{i}", "Sweden") for i in range(7)] + [group("no0", "Norway"), group("web", ""), group("de0", "Germany")]
+        shown, folded = gbp.split_stockists(groups)
+        self.assertEqual([g[0] for g in shown], ["se0", "de0", "no0", "web", "se1", "se2"])
+        self.assertEqual([g[0] for g in folded], ["se3", "se4", "se5", "se6"])
+
     def test_maker_pages_are_paged_at_60_cards_with_see_more(self):
         import glob as _g
         first = (DOCS / "brands" / "serax.html").read_text()
