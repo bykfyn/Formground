@@ -14,6 +14,7 @@ import re
 import sqlite3
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -1209,6 +1210,28 @@ class CheckEditPicksTests(unittest.TestCase):
                       and g["why"] == check_edit_picks.NOT_FOUND]
             page = (DOCS / "edits" / f"{theme['slug']}.html").read_text()
             self.assertEqual(page.count('<a class="card"'), len(theme["picks"]) - len(absent), theme["slug"])
+
+    def test_a_flagged_card_a_page_filled_in_by_itself_is_listed_and_chosen_ones_are_left_to_the_hand_picks(self):
+        import generate_themed_edit_pages as themed
+
+        def card(brand, name, dead):
+            return {"brand": brand, "product_name": name, "product_url": f"https://x/{brand}", "image_url": f"{brand}.jpg",
+                    "category": "Lighting", "link_dead": dead}
+
+        automatic = {"slug": "auto", "title": "Auto", "swap": [(("C", "Third"), ("D", "Swapped in"))],
+                     "fetch": lambda: [card("A", "Flagged", 1), card("B", "Live", 0), card("C", "Third", 0)]}
+        chosen = {"slug": "chosen", "title": "Chosen", "picks": [("A", "Flagged")], "fetch": lambda: [card("A", "Flagged", 1)]}
+        with mock.patch.object(themed, "THEMES", [automatic, chosen]), \
+                mock.patch.object(themed, "_lookup_product_by_identity", lambda *k: card("D", "Swapped in", 1)):
+            gone = check_edit_picks.find_gone(self.conn, check_edit_picks.automatic_cards())
+        self.assertEqual([(g["edit"], g["brand"], g["roles"]) for g in gone], [("auto", "A", [check_edit_picks.AUTOMATIC])])
+
+    def test_the_report_says_how_many_were_chosen_by_hand_and_how_many_filled_in(self):
+        gone = check_edit_picks.find_gone(self.conn, [
+            self._pick(brand="Hope", name="Atoll bowl"),
+            {**self._pick(brand="Pinch", name="Gone lamp"), "role": check_edit_picks.AUTOMATIC}])
+        self.assertIn("2 piece(s) shown in the Edits are gone or flagged: 1 chosen by hand and 1 filled in automatically.",
+                      check_edit_picks.report(gone))
 
     def test_all_three_kinds_of_edit_are_checked(self):
         files = {p["file"] for p in check_edit_picks.hand_picks()}

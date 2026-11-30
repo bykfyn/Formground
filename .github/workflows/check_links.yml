@@ -55,9 +55,9 @@ jobs:
           git pull --rebase
           git push
 
-      # A hand-picked piece in an Edit can go when its page does. This keeps one GitHub issue listing what is gone, with
+      # A piece shown in an Edit can go when its page does. This keeps one GitHub issue listing what is gone, with
       # possible replacements: opened when something goes, commented on only when the list changes, closed when it is empty.
-      - name: Report hand-picked Edit pieces that are gone
+      - name: Report Edit pieces that are gone
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -66,7 +66,7 @@ jobs:
           title="Edit pieces to replace"
           existing=$(gh issue list --search "\"$title\" in:title" --state open --json number --jq '.[0].number')
           if [ ! -s "$list" ]; then
-            if [ -n "$existing" ]; then gh issue close "$existing" --comment "Every hand-picked piece is back or replaced."; fi
+            if [ -n "$existing" ]; then gh issue close "$existing" --comment "Every piece the Edits show is back or replaced."; fi
           elif [ -z "$existing" ]; then
             gh issue create --title "$title" --body-file "$list"
           elif [ "$(gh issue view "$existing" --json body --jq .body | tr -d '\r')" != "$(cat "$list")" ]; then

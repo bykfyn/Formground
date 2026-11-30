@@ -332,8 +332,9 @@ query result. Layout: title and intro, then a board, then every piece as the sta
 - Top row: one large anchor piece (6 columns), then two equal-height portrait pieces (3 columns each). Bottom row: equal 3-column boxes;
   two small objects may share a box stacked (jug over mirror). Each look can vary its tile areas; the gaps, boxes and card row do not.
 - A pick whose page is gone is left out and the rest of its row share the space, so the board has no hole. That is a stopgap:
-  `scraper/check_edit_picks.py` lists every hand-picked piece that is gone (all Edit kinds) with possible replacements, and
-  the daily link check keeps the GitHub issue "Edit pieces to replace" in step with it.
+  `scraper/check_edit_picks.py` lists every hand-picked piece that is gone (all Edit kinds), and every flagged card an
+  automatically filled themed Edit shows, with possible replacements; the daily link check keeps the GitHub issue "Edit
+  pieces to replace" in step with it.
 - The photos are the makers' originals, never recoloured. No type chips on the board (the cards carry labels and links); each tile links to the maker.
 - Hub tile: one clean photo of one piece (not the board), credited on hover like every other tile; label = kind of room.
 - A photo with a person as its subject, or a product we do not cover, is not used (same rule as designer pages).

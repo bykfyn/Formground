@@ -1,15 +1,18 @@
 """
-Lists the hand-picked pieces in the Edits that are gone (2026-11-29: Luke Hope removed the Atoll bowl from their shop, the
-link check dropped it, and the Nordic noir room was left with a hole on its board that nothing reported).
+Lists the pieces the Edits show that are gone (2026-11-29: Luke Hope removed the Atoll bowl from their shop, the link
+check dropped it, and the Nordic noir room was left with a hole on its board that nothing reported).
 
 Covers the three kinds of hand-picked Edit:
   - room Edits (data/looks.json): the board picks and the hub tile
   - themed Edits (THEMES in generate_themed_edit_pages.py): picks, hero and banner photos, swapped-in pieces
   - profile Edits (data/creator_texts.json): the picks and hero, which are named by photo address
+and, since 2026-11-30, the cards a themed Edit without picks fills in by itself: those pages keep showing a piece whose
+page is flagged, linked to the maker's home page, and nothing else reports it.
 
 A themed Edit's names are matched as its page builder matches them: one name can stand for several colours of a piece.
-A piece is gone when the maker's page is confirmed removed (link_dead), when it is no longer in the catalogue under that
-name (removed, or renamed by a scrape), or when it has no photo. Each comes with possible replacements from the same maker:
+A piece is gone when the link check has flagged its page as not found (link_dead), when it is no longer in the catalogue
+under that name (removed, or renamed by a scrape), or when it has no photo. A flag can be wrong (a maker's site may answer
+the daily check differently from a visitor), so the page is opened before anything is changed. Each comes with possible replacements from the same maker:
 names close to the old one first (often a rename), then pieces of the same category. Nothing is replaced automatically:
 choosing the piece is part of editing the Edit.
 
@@ -37,10 +40,12 @@ SITE_URL = "https://formground.com"
 DB_PATH = REPO / "data" / "formground.db"
 LOOKS_PATH = REPO / "data" / "looks.json"
 
-GONE_PAGE = "the maker's page is gone"
+GONE_PAGE = "the link check got \"page not found\""
 NOT_FOUND = "not in the catalogue under this name (removed or renamed)"
 NO_PHOTO = "no photo any more"
 PHOTO_NOT_FOUND = "no piece has this photo any more (removed, or the maker changed the photo)"
+
+AUTOMATIC = "filled in automatically"      # the role of a card no one chose
 
 SUGGESTIONS = 3
 CLOSE_NAME = 0.75          # how alike two names must be (difflib ratio) to be offered as a possible rename
@@ -79,6 +84,26 @@ def hand_picks():
         for image in edit["picks"]:
             yield {**base, "role": "pick", "image": image}
         yield {**base, "role": "hero photo", "image": edit["hero"]}
+
+
+def automatic_cards():
+    """Every card a themed Edit fills in by itself (not a pick or a swapped-in piece), in the shape hand_picks() gives."""
+    import generate_themed_edit_pages as themed
+    for theme in themed.THEMES:
+        if theme.get("picks"):
+            continue
+        chosen = {incoming for _, incoming in theme.get("swap", [])}
+        for card in themed.capped_edit_cards(theme, theme["fetch"]())[0]:
+            if (card["brand"], card["product_name"]) in chosen:
+                continue
+            yield {"edit": theme["slug"], "title": theme["title"], "file": "scraper/generate_themed_edit_pages.py",
+                   "role": AUTOMATIC, "brand": card["brand"], "name": card["product_name"], "shown": card}
+
+
+def shown_pieces():
+    """Everything the check covers: the hand picks, then the automatically filled cards."""
+    yield from hand_picks()
+    yield from automatic_cards()
 
 
 def _state(conn, pick):
@@ -151,10 +176,16 @@ def report(gone):
     """The list as Markdown ("" when nothing is gone). No dates, so an unchanged list gives an unchanged text."""
     if not gone:
         return ""
-    lines = [f"{len(gone)} hand-picked piece(s) in the Edits are gone. Choose a replacement in the file named, then rebuild "
-             "the site. Until then: a pick is usually left out, so the Edit shows one card fewer (a room board widens the other "
-             "tiles in that row); a missing cover photo is replaced by another on the Edits page; and a themed Edit can keep "
-             "showing a piece whose page is gone, linked to the maker's home page.", ""]
+    automatic = sum(g["roles"] == [AUTOMATIC] for g in gone)
+    lines = [f"{len(gone)} piece(s) shown in the Edits are gone or flagged: {len(gone) - automatic} chosen by hand and "
+             f"{automatic} filled in automatically. A \"page not found\" flag can be wrong, so open the maker's page before "
+             "changing anything.", "",
+             "For a piece chosen by hand, choose a replacement in the file named, then rebuild the site. Until then: a pick is "
+             "usually left out, so the Edit shows one card fewer (a room board widens the other tiles in that row); a missing "
+             "cover photo is replaced by another on the Edits page; and a themed Edit can keep showing a flagged piece, linked "
+             "to the maker's home page.", "",
+             "A card filled in automatically stays on its page, linked to the maker's home page. To take it out, add it to "
+             "that Edit's \"drop\" list (another piece takes the place), or name a replacement under \"swap\".", ""]
     by_edit = {}
     for g in gone:
         by_edit.setdefault((g["title"], g["edit"], g["file"]), []).append(g)
@@ -171,15 +202,15 @@ def report(gone):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="List hand-picked Edit pieces that are gone.")
+    parser = argparse.ArgumentParser(description="List the pieces shown in the Edits that are gone or flagged.")
     parser.add_argument("--report", help="write the list to this file (empty if nothing is gone) and exit 0")
     args = parser.parse_args(argv)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    gone = find_gone(conn, hand_picks())
+    gone = find_gone(conn, shown_pieces())
     conn.close()
     text = report(gone)
-    print(text or "Every hand-picked Edit piece is still there.")
+    print(text or "Every piece the Edits show is still there.")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary and text:
         with open(summary, "a") as f:
