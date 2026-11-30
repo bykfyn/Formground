@@ -96,14 +96,12 @@ BANNER_SLUGS = ["round-coffee-tables"]
 
 # Hub-tile crop override per hero photo (object-position). The default is a centred crop; Sizar Alexis' Lahmu
 # vase stands in the lower half of a portrait photo, so a centred square cut off its base (2026-10-06).
-# A different photo for an Edit's hub tile than the one its own page uses (2026-10-11, user: better crop): the IO lamp
-# close-up is cut off in a square, so the tile shows the whole lamp in its room, with the crop moved onto it.
-HUB_TILE_IMAGE = {
-    "table-lamps": "https://images.squarespace-cdn.com/content/v1/57b3208aff7c50dc3b5aef6a/1701278906295-AT1K9TVXW1EH3QRN2K4H/HannahBigeleisen_Lamp_1022_LizClayman_05.jpg?format=1000w",
-}
+# A different photo for an Edit's hub tile than the one its own page uses, keyed by Edit slug. None at present.
+HUB_TILE_IMAGE = {}
 
 TILE_OBJECT_POSITION = {
-    "https://images.squarespace-cdn.com/content/v1/57b3208aff7c50dc3b5aef6a/1701278906295-AT1K9TVXW1EH3QRN2K4H/HannahBigeleisen_Lamp_1022_LizClayman_05.jpg?format=1000w": "50% 20%",
+    # Par en Par's lamp stands low in a tall photo: the tile's window is moved down onto it (2026-11-30)
+    "http://acdn-us.mitiendanube.com/stores/005/991/341/products/chatgpt-image-16-jun-2026-11_30_32-e91fef3162e491918d17816203424699-640-0.webp": "50% 81%",
     "https://sizaralexis.se/wp-content/uploads/2023/06/G6A2148-scaled.jpg": "50% 100%",
     # Kalon's Bough Table Round stands left of centre in a wide photo: the square tile's window is moved onto it (2026-10-19)
     "https://images.kalonstudios.com/cb:EU5d~4b753/w:900/h:900/q:90/f:best/ig:avif/https://kalonstudios.com/wp-content/uploads/2022/06/Bough-Table-Round-Hero-1.jpg": "8% 50%",

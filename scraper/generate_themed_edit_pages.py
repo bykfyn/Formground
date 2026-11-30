@@ -221,9 +221,13 @@ THEMES = [
             ("In Common With", "Helena Table Lamp"),
             ("Tala", "Knuckle Table Lamp in Walnut + Sphere IV"),
         },
-        # A real, moody in-situ shot (an antique desk, a folding chair,
-        # real books) - H. Bigeleisen is a genuinely independent studio.
-        "hero_image": ("H. Bigeleisen", "IO Brushed Brass Table Lamp"),
+        # H. Bigeleisen's IO lamp was the cover until the studio removed its page (2026-11-30, user approved the
+        # change): Par en Par's warm lit lamp is the cover. The studio's table lamp pages are all gone, so none of
+        # the three takes a place in the grid.
+        "drop": {("H. Bigeleisen", "IO Brushed Brass Table Lamp"),
+                 ("H. Bigeleisen", "IO Brushed Patinated Copper Table Lamp"),
+                 ("H. Bigeleisen", "Fringe Table Lamp (Grey Shade and Sage Green Base)")},
+        "hero_image": ("Par en Par", "Table Lamp BO"),
         # hand-swapped pieces (2026-10-11, user): each (dropped, put in its place), kept in the dropped piece's position
         "swap": [
             (("101cph", "Beetle Portable Lamp"), ("Anour", "DONYA Table")),
@@ -248,11 +252,11 @@ THEMES = [
         # banner slot no matter what aspect-ratio the box itself uses -
         # "the images are the wrong size for a banner so they are being
         # forced to do something they cannot" (user, 2026-09-30). Pinch's
-        # own "Remu wall light whiskey" (2000x1430, genuinely landscape)
+        # own Remu wall light in whisky glass (then spelled "whiskey", with a 2000x1430 landscape photo)
         # is a placeholder the user's fine with for now ("use the pinch
         # images as placeholders where relevant... they seem to work well
         # as banners") while they manually source a permanent replacement.
-        "hero_image": ("Pinch", "Remu wall light whiskey"),
+        "hero_image": ("Pinch", "Remu wall light whisky"),
         # Hand-picked 2026-10-17 (fit and variety first, then smaller makers: 10 of 12): paper, wood, stone,
         # glass, brass, ceramic and woven metal, one adjustable arm, about 90 EUR to 900+ EUR.
         "picks": [
@@ -364,7 +368,7 @@ THEMES = [
             "the lamp, the cup and the book, within reach of the sofa or the "
             "bed. Every product links straight to the maker's own site."
         ),
-        "hero_image": ("Bitossi Ceramiche", "Tavolino"),
+        "hero_image": ("Bitossi Ceramiche", "Side Table"),   # the maker's English name, was "Tavolino"
     },
     {
         "slug": "rugs",
@@ -421,7 +425,7 @@ THEMES = [
             ("Kalon", "Live Edge Stump"),
             ("Lland", "Masonry Stool"),
             ("Studio Sam Klemick", "Bell Stool"),
-            ("Bitossi Ceramiche", "Sgabello"),
+            ("Bitossi Ceramiche", "Stool"),
             ("Tim Teven Studio", "Pressure Stool"),
             ("Mass Productions", "Albert Stool H500"),
             ("Ingridsdotter", "KARUSELL stool"),
@@ -472,15 +476,15 @@ THEMES = [
             "workshops to long-established houses. Every product links "
             "straight to the maker's own site."
         ),
-        "hero_image": ("Łukasz Korol", "Kredens z jesionu"),
+        "hero_image": ("Lemon Furniture", "Winston Server"),
         "picks": [
             ("Galvin Brothers", "Konig Sideboard"),
-            ("Łukasz Korol", "Kredens z gruszy"),
+            ("Łukasz Korol", "Sideboard in pear"),
             ("G.A.D", "Wisby Sideboard"),
             ("Gustaf Westman", "Curvy Sideboard"),
             ("Lemon Furniture", "Winston Server"),
             ("Mingardo", "Be-lieve"),
-            ("Giacomo Tomazzi", "Rack Taquaras"),
+            ("Campagna", "Brise Soleil Credenza"),
             ("Dooq", "Kisho Sideboard"),
             ("Kristina Dam Studio", "Grid Sideboard"),
             ("Piet Hein Eek", "Sloophout Dressoir 6 laden"),
@@ -501,9 +505,9 @@ THEMES = [
             "studios and a few larger names. Every product links straight "
             "to the maker's own site."
         ),
-        "hero_image": ("Seer Studio", "Finn Console"),
+        "hero_image": ("Luke Malaney", "Felix Table"),
         "picks": [
-            ('Galvin Brothers', 'Bobbin Console Table (Short)'),
+            ('Galvin Brothers', 'Bobbin Sofa Table (Short)'),
             ('Sé Collections', 'Atlas Console Lacquered'),
             ('Fleur Studios', 'Butter Honeycomb Console'),
             ('No Early Birds', 'NEB Console Table in Zinc Top'),
@@ -539,8 +543,8 @@ THEMES = [
             ("Dzovag Kotchian", "Miroir Eros"),
             ("Studio Gameiro", "MINE(ral) Armchair"),
             ("WonderGlass", "Berg Coffee Table"),
-            ("Chatterton Studio", "Candle Holder 06"),
-            ("Tlachï Design", "MESA VANO"),
+            ("Mingardo", "Eva"),
+            ("Tlachï Design", "Table Vano"),
             ("Y.S.M", "NIGHT BOOK"),
             ("nanimarquina", "Lucia Eames Butterfly Tapestry"),
             ("Dooq", "Pliè Center Table"),
@@ -981,9 +985,6 @@ EDIT_IMAGE_OVERRIDES = {
     # product's main shot - the whole lamp on white
     "https://www.mercoeur-edition.com/products/table-lamp":
         "https://cdn.prod.website-files.com/65f8e4972094d2411f63ed1d/6a4e099512b16700964973bd_ARCY%20LAP%20Light.webp",
-    # the scraped photo is a wide room with a tiny lamp; this is a landscape close-up of its brass ball and base
-    "https://hbigeleisen.com/in-stock/io-brushed-copper-table-lamp":
-        "https://images.squarespace-cdn.com/content/v1/57b3208aff7c50dc3b5aef6a/1701278909340-GBM23PQ69EQS6XQMETU5/HannahBigeleisen_Lamp_1022_LizClayman_09.jpg",
     # the scraped photo is an extreme close-up of the shade; this is the whole lamp on grey (2026-10-11, user: better crop)
     "https://www.mercoeur-edition.com/products/lamp-arcy":
         "https://cdn.prod.website-files.com/65f8e4972094d2411f63ed1d/6a677826cb453e3bfb356590_Mercoeur_ARCY-Sand_Front-p-1080.jpg",
