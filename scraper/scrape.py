@@ -3689,6 +3689,13 @@ def extract_bleurenn(brand):
     return products
 
 
+def _baleri_italia_link(href):
+    """A product link in full. The site gave whole addresses until the 2026-11-30 scrape, when its cards held
+    only the path ("/en/products/..."), which on our pages led nowhere. The address it redirects to has no "www",
+    which is also the form stored before, so each product keeps its first-seen date."""
+    return urljoin("https://baleri-italia.com/", href)
+
+
 def extract_baleri_italia(brand):
     """
     baleri-italia.com has a "products.json" endpoint too, but unlike a real
@@ -3726,11 +3733,12 @@ def extract_baleri_italia(brand):
     cards = []
     for fragment_html in fragments:
         for card in BeautifulSoup(fragment_html, "html.parser").find_all("a", class_="previewBox", href=True):
-            if card["href"] not in seen_links:
-                seen_links.add(card["href"])
-                cards.append(card)
+            link = _baleri_italia_link(card["href"])
+            if link not in seen_links:
+                seen_links.add(link)
+                cards.append((link, card))
 
-    for a in cards:
+    for link, a in cards:
         title_el = a.find(class_="previewBox__title")
         type_el = title_el.find_next("p") if title_el else None
         # Designer/year ("subtitle" element) is collected but not shown
@@ -3753,7 +3761,7 @@ def extract_baleri_italia(brand):
             "brand": brand["name"],
             "brand_url": brand["url"],
             "product_name": full_name,
-            "product_url": a["href"],
+            "product_url": link,
             "category": product_type,
             "material_options": [],
             "dimensions": "",

@@ -50,7 +50,8 @@ jobs:
         run: |
           git config user.name "formground-bot"
           git config user.email "bot@formground.local"
-          git add data/formground.db data/sitemap_lastmod.json docs
+          # everything the build writes: one changed file left out makes "git pull --rebase" refuse to run
+          git add data/formground.db data/sitemap_lastmod.json data/edit_dates.json data/image_fit.json docs frontend
           git diff --quiet --cached || git commit -m "Update link-check flags and regenerate brand pages"
           git pull --rebase
           git push

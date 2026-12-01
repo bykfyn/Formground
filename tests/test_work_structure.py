@@ -934,12 +934,25 @@ class CreatorTextTests(unittest.TestCase):
         folder = {"architects": "architects", "makers": "brands", "designers": "designers", "retailers": "galleries"}[e["group"]]
         return (DOCS / folder / f"{e['page_slug']}.html").read_text()
 
+    def _waits_for_pieces(self, e):
+        """A designer has a page only with a portfolio or enough credited pieces, and a maker's update can take a
+        piece away. The text then waits for the page; a missing page for anyone who qualifies still fails."""
+        import generate_designers_pages as designers
+        if e["group"] != "designers" or e["name"] in {d["name"] for d in designers.portfolio_designers()}:
+            return False
+        conn = sqlite3.connect(ROOT / "data" / "formground.db")
+        credits = conn.execute("SELECT designer FROM products WHERE TRIM(designer) != '' AND image_url != ''").fetchall()
+        conn.close()
+        return sum(e["name"] in designers.split_credit(c) for (c,) in credits) < designers.MIN_PRODUCTS
+
     def test_every_text_is_on_its_creators_page_at_once_and_unknown_facts_are_left_out(self):
         hidden = {b["name"] for b in json.loads((ROOT / "scraper" / "brands.json").read_text()) if b.get("hidden")}
         for e in self.all.values():
             if e["group"] == "makers" and e["name"] in hidden:      # a hidden brand has no page; its text waits for it
                 continue
             if e["group"] in HIDDEN_GROUPS:                          # hidden architect pages: the text waits for them too
+                continue
+            if self._waits_for_pieces(e):
                 continue
             page = self._page(e)
             self.assertIn('class="creator-text"', page, e["name"])
