@@ -1,5 +1,5 @@
 # WHAT THIS DOES:
-#   Runs scraper/check_links.py daily - a lightweight pass over the
+#   Runs scraper/check_links.py daily (not Mondays) - a lightweight pass over the
 #   existing database that flags product links now 404ing on the
 #   brand's own site, so the frontend can fall back to that brand's
 #   homepage instead of a dead link. Deliberately more frequent than
@@ -14,7 +14,9 @@ name: Check product links
 
 on:
   schedule:
-    - cron: "0 6 * * *"  # every day at 6am UTC
+    # every day at 6am UTC except Monday, when the weekly scrape (scrape.yml) reads every site again anyway:
+    # the makers' sites are spared a second visit, and the two long jobs never run over each other
+    - cron: "0 6 * * 0,2-6"
   workflow_dispatch: {}    # adds the manual "Run workflow" button in GitHub
 
 # The save step pushes to the repo, so the job needs write access (the other workflows that push already have this;
@@ -23,12 +25,19 @@ permissions:
   contents: write
   issues: write    # for the "Edit pieces to replace" issue below
 
+# one site build at a time (see publish_scheduled.yml): the daily publish must not push while this run is going
+concurrency:
+  group: site-build
+  cancel-in-progress: false
+
 jobs:
   check-links:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
+        with:
+          ref: main   # the latest code and data: a run that waited its turn must not build on what was there before
 
       - name: Set up Python
         uses: actions/setup-python@v5
