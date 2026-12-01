@@ -4772,6 +4772,14 @@ if _REVIEW_OVERRIDES_PATH.exists():
 # shot sitting earlier in that same per-piece image block every time.
 # Applied in run()'s save loop like MANUAL_CATEGORY_OVERRIDES, so it
 # survives this brand's weekly re-scrape instead of reverting.
+# A product address the maker's own catalogue gets wrong: {(brand, address as listed): address that loads}.
+# Applied in run()'s save loop, so the weekly scrape does not bring the broken one back.
+MANUAL_URL_OVERRIDES = {
+    # Pinch's catalogue lists this one with a "-ul" ending that gives "page not found" (2026-12-01)
+    ("Pinch", "https://pinchdesign.com/products/remu-pendant-light-whisky-ul"):
+        "https://pinchdesign.com/products/remu-pendant-light-whisky",
+}
+
 MANUAL_IMAGE_OVERRIDES = {
     # NORR11's first photo of the Wood sofa is the BACK of it (the wooden plate); its second is the straight-on front.
     ("NORR11", "Hippo Sofa | Wood"):
@@ -20468,7 +20476,8 @@ def run(brand_name=None, local_only=False):
             brand_currency = _load_brand_currency()
             sibling_names_lower = {p["product_name"].strip().lower() for p in products}
             for product in products:
-                url = product["product_url"]
+                url = MANUAL_URL_OVERRIDES.get((brand["name"], product["product_url"]), product["product_url"])
+                product["product_url"] = url
                 if is_first_scrape_for_brand:
                     product["first_seen"] = None
                 else:

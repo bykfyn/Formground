@@ -351,6 +351,10 @@ THEMES = [
     {
         "slug": "vases",
         "title": "Vases",
+        # Florian Gadsby's pages for these are gone (2026-12-01, user): the maker's next piece takes the place
+        "drop": {("Florian Gadsby", "Tall Lined Angular Vase"),
+                 ("Florian Gadsby", "Tall Urn with Stepped Lid"),
+                 ("Florian Gadsby", "Tall stepped vase, white feldspathic crackle glaze")},
         "fetch": lambda: qe.filter_products({"category": "vase"}),
         "intro": (
             "A vase works with or without flowers: a form for the shelf, the "
@@ -362,6 +366,12 @@ THEMES = [
     {
         "slug": "side-tables",
         "title": "Side Tables",
+        # Seer Studio's pages for these are gone (2026-12-01, user): the next makers' pieces take the places
+        "drop": {("Seer Studio", "Birdie Side Table"),
+                 ("Seer Studio", "Empire Side Table"),
+                 ("Seer Studio", "Evie Side Table"),
+                 ("Seer Studio", "Finn Side Table"),
+                 ("Seer Studio", "Ilana Side Table")},
         "fetch": lambda: qe.filter_products({"category": "side table"}),
         "intro": (
             "The smallest table in the room does the most work: a place for "
@@ -384,6 +394,9 @@ THEMES = [
     {
         "slug": "mirrors",
         "title": "Mirrors",
+        # Seer Studio's pages for these are gone (2026-12-01, user): Raawii's Duplum takes the Vera mirror's place
+        "drop": {("Seer Studio", "Archie Mirror")},
+        "swap": [(("Seer Studio", "Vera Mirror"), ("Raawii", "Nicholai Wiig-Hansen - Duplum - mirror"))],
         "fetch": lambda: qe.filter_products({"category": "mirror"}),
         "intro": (
             "A mirror does two jobs: it gives the room more light and depth, "

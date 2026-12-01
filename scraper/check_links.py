@@ -26,6 +26,12 @@ WHAT THIS DOES:
   hundred brands, thousands more products) made a fully sequential
   pass over every product every night a real scaling problem.
 
+  A brand marked "link_check_from": "local" in brands.json is skipped in
+  GitHub Actions: its site answers GitHub's servers "not found" for pages
+  that load from a normal connection (Petite Friture: all 39 flagged in one
+  run, 2026-11-28, while they loaded elsewhere). Run this script on your
+  own computer to check those.
+
 WHO RUNS THIS:
   The GitHub Action at .github/workflows/check_links.yml, on its own
   daily schedule - deliberately more frequent than the weekly full
@@ -37,7 +43,10 @@ WHO RUNS THIS:
 """
 
 import concurrent.futures
+import json
+import os
 import time
+from pathlib import Path
 
 import requests
 
@@ -50,6 +59,14 @@ REQUEST_TIMEOUT = 10
 MAX_CONCURRENT_CHECKS = 20  # a HEAD request is much lighter than a full brand scrape, and each
                             # one hits a different product's own site - higher concurrency than
                             # scrape.py's MAX_CONCURRENT_BRANDS is reasonable here
+
+
+def brands_not_checked_here():
+    """The brands to leave alone in this run: in GitHub Actions, those whose links can only be checked locally."""
+    if not os.environ.get("GITHUB_ACTIONS"):
+        return set()
+    brands = json.loads((Path(__file__).parent / "brands.json").read_text())
+    return {b["name"] for b in brands if b.get("link_check_from") == "local"}
 
 
 def _check_one_link(product_id, product_url, currently_dead):
@@ -67,7 +84,11 @@ def _check_one_link(product_id, product_url, currently_dead):
 
 def check_all_links():
     conn = setup_database()
-    rows = conn.execute("SELECT id, product_url, link_dead FROM products").fetchall()
+    skipped = brands_not_checked_here()
+    rows = [row[:3] for row in conn.execute("SELECT id, product_url, link_dead, brand FROM products")
+            if row[3] not in skipped]
+    if skipped:
+        print(f"Not checked from here (link_check_from: local): {', '.join(sorted(skipped))}.")
 
     start_time = time.monotonic()
     checked = 0
