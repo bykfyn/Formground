@@ -19729,10 +19729,25 @@ def extract_de_padova(brand):
     return products
 
 
+# www.gisellehicks.com (Giselle Hicks, ceramic artist in Helena, Montana; added 2026-12-02, user: "add her now and we will remove if requested").
+# Squarespace 7.1 shop at /shop, read from the page HTML (never ?format=json, which her robots.txt disallows). Her robots.txt is the Squarespace
+# template that names about 30 AI crawlers above "User-agent: *", so they share the one rule set (only /config, /search, /api, ?format=json and
+# similar are disallowed); the shop pages are allowed. The bare domain has a certificate error, so the www address is used. All 46-47 listings are
+# one-off hand-pinched vessels, so every piece is a Vase; two listings share a title (kept once). Prices are USD.
+def extract_giselle_hicks(brand):
+    products = _extract_squarespace_json_shop(brand, "shop", {}, dedupe_titles=True)
+    for product in products:
+        product["category"] = "Vase"
+        if "?" not in product["image_url"]:
+            product["image_url"] += "?format=1500w"
+    return products
+
+
 # Map brand name -> extractor function. Add new brands here as extractors
 # get built for them.
 EXTRACTORS = {
     "Zero": extract_zero,
+    "Giselle Hicks": extract_giselle_hicks,
     "Square In Circle": extract_square_in_circle,
     "Thonet": extract_thonet,
     "Sekt": extract_sekt,

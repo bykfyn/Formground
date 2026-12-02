@@ -171,6 +171,9 @@ def fit_for_card(url, frame=1.0, info=None):
             fits = (hi - lo) <= window - CARD_MARGIN
             pos = f"{_pos(lo, hi, window)} 50%"
         if fits:
+            padded = _padded_pos(lo, hi, window, info, "50% {}" if ratio < 1 else "{} 50%")
+            if padded:                      # a flat backdrop lets the piece sit in the middle: the photo is moved past its edge
+                return "", _bg_style(info), f"object-position:{padded}"
             return "", "", f"object-position:{pos}"
     return "contain-fit", _bg_style(info), ""
 
@@ -200,6 +203,25 @@ def measure_designer_card(url, fetch_url=None):
 
 
 CARD_MARGIN = 0.03          # the piece needs this much air (of the photo's own length) inside the square window
+
+
+PAD_EDGE_MAX = 3            # a backdrop this flat (edge_std) can be extended with its own colour without a visible seam
+PAD_MAX = 0.25              # and at most this share of the card may be filled that way
+
+
+def _padded_pos(lo, hi, window, info, template):
+    """When the piece cannot be centred by sliding the window inside the photo (a tall photo with the piece low in it, 2026-12-02,
+    Wentz Design), move the photo past its edge instead so the piece is centred, and let the card's own background (the photo's
+    flat edge colour) fill the gap. None when the window can already centre the piece, the backdrop is not flat enough, or the gap
+    would be more than PAD_MAX of the card."""
+    if window >= 1 or info["edge_std"] > PAD_EDGE_MAX or info["bg"] == "transparent":
+        return None
+    ideal = (lo + hi) / 2 - window / 2
+    clamped = min(max(ideal, 0.0), 1.0 - window)
+    gap = abs(ideal - clamped) / window
+    if gap < 0.02 or gap > PAD_MAX:
+        return None
+    return template.format(f"{round(100 * ideal / (1.0 - window), 1)}%")
 
 
 def _pos(lo, hi, window):

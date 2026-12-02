@@ -42,6 +42,22 @@ class CardFitTests(unittest.TestCase):
         _, _, img_style = self.put("e", ratio=1.5, box=[0.4, 0.1, 0.62, 0.9])
         self.assertTrue(img_style.endswith(" 50%"))
 
+    def test_a_piece_low_in_a_tall_flat_photo_is_centred_by_moving_the_photo_past_its_edge(self):
+        # Wentz Design: 2:3 photo, the table spans 68-83% of the height; the window can only reach the bottom edge
+        cls, box_style, img_style = self.put("g", ratio=0.667, edge_std=0.9, bg="#ecebe9", box=[0.05, 0.68, 0.96, 0.83])
+        self.assertEqual((cls, box_style), ("", "background:#ecebe9"))
+        pct = float(img_style.split("50% ")[1].rstrip("%"))
+        self.assertGreater(pct, 100)
+        window = 0.667
+        top = (0.68 + 0.83) / 2 - window / 2 + 0.0          # where the window starts so the piece is in its middle
+        self.assertAlmostEqual(pct / 100 * (1 - window), top, places=1)
+
+    def test_the_photo_is_only_moved_past_its_edge_on_a_flat_backdrop_and_for_a_small_gap(self):
+        _, box_style, img_style = self.put("h", edge_std=8, box=[0.05, 0.68, 0.96, 0.83])       # backdrop not flat enough
+        self.assertEqual((box_style, img_style), ("", "object-position:50% 100.0%"))
+        _, box_style, img_style = self.put("i", edge_std=0.5, box=[0.05, 0.86, 0.96, 0.99])     # would leave a third of the card empty
+        self.assertEqual((box_style, img_style), ("", "object-position:50% 100.0%"))
+
     def test_without_a_measured_box_an_off_square_flat_photo_is_shown_whole(self):
         self.assertEqual(self.put("f")[0], "contain-fit")
 
