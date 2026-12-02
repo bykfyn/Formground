@@ -19572,10 +19572,169 @@ def extract_fango_ceramics(brand):
     return products
 
 
+# --- Square In Circle, Thonet, De Padova (2026-12-01, user: add the larger makers with a limited selection) ---
+
+def _polite_page(url, label):
+    """One page, one request, with a pause after it. None when it does not load; a refusal (403/429) stops the extractor."""
+    resp = requests.get(url, headers=HEADERS, timeout=40)
+    time.sleep(1.5)
+    if resp.status_code in (403, 429):
+        raise ScrapeBlockedError(f"{label}: {resp.status_code} for {url}")
+    if resp.status_code != 200:
+        print(f"  {label}: {resp.status_code} for {url} - skipped")
+        return None
+    resp.encoding = "utf-8"
+    return resp.text
+
+
+def _meta_content(page, prop):
+    m = re.search(r'<meta property="og:%s" content="([^"]*)"' % prop, page)
+    return html.unescape(m.group(1)).strip() if m else ""
+
+
+# squareincircle.com (Square in Circle Studio, London lighting; Tilda). The category pages fill in their grids with a script,
+# but sitemap-store.xml lists every piece page, and each of those carries the name and photo (Open Graph), a model code, a GBP
+# price and a FINISHES line. robots.txt allows these pages. Several pages share one name (Capsule five times, Balance twice:
+# finishes of one design), so each name is kept once, the first page in the sitemap.
+SQUARE_IN_CIRCLE_TYPES = {
+    "table lamp": "Table Lamp", "floor lamp": "Floor Lamp", "pendant light": "Pendant Lamp", "wall light": "Wall Lamp",
+    "picture light": "Wall Lamp", "ceiling light": "Ceiling Lamp", "chandelier": "Chandelier",
+}
+
+
+def _square_in_circle_name(title):
+    words = re.sub(r"\s+[\u2013\u2014-]\s+", " ", title).split()
+    out = []
+    for n, word in enumerate(words):
+        if word in ("I", "II", "III", "IV"):
+            out.append(word)
+        elif n and word.lower() in ("and", "in", "of"):
+            out.append(word.lower())
+        else:
+            out.append(word.capitalize())
+    return " ".join(out)
+
+
+def extract_square_in_circle(brand):
+    base = brand["url"].rstrip("/")
+    sitemap = _polite_page(f"{base}/sitemap-store.xml", "Square In Circle") or ""
+    products, seen = [], set()
+    for url in re.findall(r"<loc>([^<]+/tproduct/[^<]+)</loc>", sitemap):
+        page = _polite_page(url, "Square In Circle")
+        if not page:
+            continue
+        name = _square_in_circle_name(_meta_content(page, "title"))
+        image = _meta_content(page, "image")
+        category = next((c for kind, c in SQUARE_IN_CIRCLE_TYPES.items() if name.lower().endswith(kind)), None)
+        if not name or not image or not category:
+            print(f"  Square In Circle: no name, photo or type at {url} - skipped")
+            continue
+        if name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        text = re.sub(r"<script.*?</script>|<style.*?</style>", "", page, flags=re.S)
+        text = html.unescape(re.sub(r"<[^>]+>", "\n", text))
+        lines = [l.strip() for l in text.split("\n") if l.strip()]
+        finishes = []
+        if "FINISHES" in lines[:-1]:
+            after = lines[len(lines) - 1 - lines[::-1].index("FINISHES") + 1:]
+            if after and "/" in after[0]:
+                finishes = [f.strip() for f in after[0].split("/") if f.strip()]
+        price = re.search(r"\u00a3\s*([\d.]+),(\d\d)", " ".join(lines))
+        products.append({
+            "brand": brand["name"], "brand_url": brand["url"], "product_name": name, "product_url": url,
+            "category": category, "material_options": finishes, "dimensions": "", "notes": "", "image_url": image,
+            "designer": "", "price": float(price.group(1).replace(".", "") + "." + price.group(2)) if price else None,
+            "currency": "GBP" if price else None,
+        })
+    return products
+
+
+# thonet.de/en (Thonet, Frankenberg, Germany). A large range (472 model pages, mostly variants of the same designs), shown on
+# Formground as a hand-picked selection, so only the picked pages are read. Each has Product JSON-LD with the photo. The page
+# title is just the model number, so the card name adds what the page calls the piece. The designer is the page's "Design" line;
+# the in-house design team is left blank.
+THONET_PICKS = [
+    ("214", "214 Bentwood Chair", "Chair", "Michael Thonet"),
+    ("209", "209 Bentwood Armchair", "Armchair", ""),
+    ("118", "118 Wooden Chair", "Chair", "Sebastian Herkner"),
+    ("520-p", "520 P Wooden Chair", "Chair", "Marco Dessi"),
+    ("s-32-v", "S 32 V Cantilever Chair", "Chair", "Marcel Breuer"),
+    ("s-43", "S 43 Cantilever Chair", "Chair", "Mart Stam"),
+    ("s-533-r", "S 533 R Cantilever Chair", "Chair", "Mies van der Rohe"),
+    ("s-35-l", "S 35 L Armchair", "Armchair", "Marcel Breuer"),
+    ("808", "808 Lounge Chair", "Lounge Chair", "Formstelle"),
+    ("404", "404 Wooden Chair", "Chair", "Stefan Diez"),
+    ("set-b9", "Set B 9 Side Tables", "Side Table", "Marcel Breuer"),
+    ("1818", "1818 Table", "Table", "Formstelle"),
+    ("s-285", "S 285 Writing Desk", "Desk", "Marcel Breuer"),
+    ("s-1520", "S 1520 Coat Rack", "Coat Rack", ""),
+    ("lum-125", "LUM 125 Floor Lamp", "Floor Lamp", "Ulf M\u00f6ller"),
+]
+
+
+def extract_thonet(brand):
+    products = []
+    for slug, name, category, designer in THONET_PICKS:
+        url = f"https://www.thonet.de/en/all-products/detail/{slug}"
+        page = _polite_page(url, "Thonet")
+        m = re.search(r'"@type":"Product".*?"image":"(.*?)"', page or "", re.S)
+        if not m:
+            print(f"  Thonet: {name} not found - skipped")
+            continue
+        products.append({
+            "brand": brand["name"], "brand_url": brand["url"], "product_name": name, "product_url": url,
+            "category": category, "material_options": [], "dimensions": "", "notes": "",
+            "image_url": m.group(1).replace("\\/", "/"), "designer": designer, "price": None, "currency": None,
+        })
+    return products
+
+
+# NOT IN USE (2026-12-01): depadova.com answered the scraper with 403, so extract_de_padova is deliberately not in EXTRACTORS.
+# depadova.com (De Padova, Milan; part of Boffi|DePadova; WordPress). About 280 product pages in English, shown on Formground
+# as a hand-picked selection, so only the picked pages are read: name in the h1, photo in og:image. Designers are as each page
+# states them; the in-house studio (C.R.S. De Padova) is left blank.
+DE_PADOVA_PICKS = [
+    ("vidun", "Vidun Dining Table", "Dining Table", "Vico Magistretti"),
+    ("tavolo-95", "Tavolo '95 Dining Table", "Dining Table", "Achille Castiglioni"),
+    ("silver", "Silver Chair", "Chair", "Vico Magistretti"),
+    ("louisiana", "Louisiana Lounge Chair", "Lounge Chair", "Vico Magistretti"),
+    ("everyday-life-armchair", "Everyday Life Armchair", "Armchair", "Paul Smith"),
+    ("raffles-sofa", "Raffles Sofa", "Sofa", "Vico Magistretti"),
+    ("blendy-sofa", "Blendy Sofa", "Sofa", "Omi Tahara"),
+    ("shigeto", "Shigeto Sideboard", "Sideboard", "Vico Magistretti"),
+    ("saintpaul-shelving-system", "SaintPaul Shelving System", "Shelving", ""),
+    ("scrittarello", "Scrittarello Desk", "Desk", "Achille Castiglioni"),
+    ("mate", "Mate Side Table", "Side Table", "Achille Castiglioni"),
+    ("rokumaru-mirror", "Rokumaru Mirror", "Mirror", "Nendo"),
+    ("nota", "Nota Floor Lamp", "Floor Lamp", "Elisa Ossino"),
+    ("ava-lamp", "Ava Pendant Lamp", "Pendant Lamp", "David Lopez Quincoces"),
+]
+
+
+def extract_de_padova(brand):
+    products = []
+    for slug, name, category, designer in DE_PADOVA_PICKS:
+        url = f"https://www.depadova.com/product/{slug}/"
+        page = _polite_page(url, "De Padova")
+        image = _meta_content(page or "", "image")
+        if not image:
+            print(f"  De Padova: {name} not found - skipped")
+            continue
+        products.append({
+            "brand": brand["name"], "brand_url": brand["url"], "product_name": name, "product_url": url,
+            "category": category, "material_options": [], "dimensions": "", "notes": "",
+            "image_url": image, "designer": designer, "price": None, "currency": None,
+        })
+    return products
+
+
 # Map brand name -> extractor function. Add new brands here as extractors
 # get built for them.
 EXTRACTORS = {
     "Zero": extract_zero,
+    "Square In Circle": extract_square_in_circle,
+    "Thonet": extract_thonet,
     "Sekt": extract_sekt,
     "Joe Armitage": extract_squarespace_commerce,
     "Danny Kaplan Studio": extract_danny_kaplan_studio,
