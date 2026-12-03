@@ -19579,7 +19579,7 @@ def _polite_page(url, label):
     resp = requests.get(url, headers=HEADERS, timeout=40)
     time.sleep(1.5)
     if resp.status_code in (403, 429):
-        raise ScrapeBlockedError(f"{label}: {resp.status_code} for {url}")
+        raise ScrapeBlockedError(url, resp.status_code)
     if resp.status_code != 200:
         print(f"  {label}: {resp.status_code} for {url} - skipped")
         return None
