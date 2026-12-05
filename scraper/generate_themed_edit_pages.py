@@ -92,6 +92,21 @@ NEW_MAKERS = [
     "Tlachï Design", "Rieul Lighting", "Master & Master", "Host & Toast", "20by8", "Ed Heritage", "HOKII", "Salma", "Vikens Hantverkeri",
 ]
 
+COPENHAGEN_PICKS = [
+    ("Daydreaming Objects", "Scoop"),
+    ("Mazo", "ARCH Chair"),
+    ("Jacob Egeberg", "Bootprint Vase"),
+    ("Russo Betak", "Nippon L"),
+    ("Formarkivet", "Cubio Shelf"),
+    ("Massimo Copenhagen", "Horizon"),
+    ("Motarasu", "Cho Floor Lamp"),
+    ("Sofie Østerby", "Slope Table"),
+    ("Asca Studio", "Rythme Candle Holder"),
+    ("Kristina Dam Studio", "Solitude Lounge Chair"),
+    ("Moebe", "Rectangular Wall Mirror"),
+    ("Thorup Copenhagen", "Mio Stool and Side Table"),
+]
+
 THEMES = [
     {
         # Replaces the old "Wood Sofas" theme (2026-09-29) - "two seater
@@ -562,6 +577,32 @@ THEMES = [
             ("nanimarquina", "Lucia Eames Butterfly Tapestry"),
             ("Dooq", "Pliè Center Table"),
         ],
+    },
+    {
+        # City Edit (2026-12-05). STATIC: the picks stay; a happening in the city gets its own new Edit. A maker counts for
+        # Copenhagen when its studio is there, or it has its own showroom there that the public can view (a retailer's
+        # does not count): "city" and "showroom" in brands.json. One piece per maker, types varied, smaller makers.
+        "slug": "copenhagen-makers",
+        "title": "Copenhagen Makers",
+        "kind": "City",
+        "page_title": "Copenhagen makers: furniture, lighting and objects",
+        "fetch": lambda: _products_by_brands([brand for brand, _ in COPENHAGEN_PICKS]),
+        "intro": (
+            "Twelve pieces from twelve makers based in Copenhagen or with their "
+            "own showroom there. Some studios work with unusual materials: Russo "
+            "Betak prints lamps from biomaterials sourced from waste, and "
+            "Daydreaming Objects forms shades from a natural wax blend. Others "
+            "draw on older traditions: Mazo brings back Danish designs from the "
+            "1930s onwards, and Motarasu joins Danish and Japanese craft. Every "
+            "piece links to the maker's own site."
+        ),
+        "description": (
+            "Furniture, lighting and objects from twelve makers based in Copenhagen or with their own showroom there. "
+            "Every piece links to the maker's own site."
+        ),
+        "hero_image": ("Motarasu", "Cho Floor Lamp"),
+        "picks": COPENHAGEN_PICKS,
+        "more_link": ("/makers.html?q=copenhagen", "See all Copenhagen makers"),
     },
 ]
 
@@ -1115,6 +1156,10 @@ EDIT_PAGE_CSS = """
   .edit-notes a { color: var(--text-accent); text-decoration: none; }
   .edit-notes a:hover { text-decoration: underline; }
   .edit-see-all a:hover { text-decoration: underline; }
+  /* the site's pill button (as "Show all pieces" on maker pages), for an Edit that leads on to more, e.g. a city's makers */
+  .edit-more-row { display: flex; justify-content: center; margin: 36px 0 12px; }
+  .edit-more-row a { font-size: 14px; padding: 10px 22px; border-radius: 999px; border: 0.5px solid var(--border-strong, currentColor); color: var(--text-primary); text-decoration: none; }
+  .edit-more-row a:hover { background: var(--surface-1); }
   @media (max-width: 760px) {
     .edit-header h1 { font-size: 28px; }
   }
@@ -1242,7 +1287,8 @@ def _edit_notes_html(products, browse_slug, noun, shown, title):
 def render_themed_edit_page(theme, products):
     slug = theme["slug"]
     title = theme["title"]
-    seo_title = fit_title(f"{title} Edit: curated picks", f"{title} Edit")
+    seo_title = (fit_title(theme["page_title"]) if theme.get("page_title")
+                 else fit_title(f"{title} Edit: curated picks", f"{title} Edit"))
     page_url = f"{SITE_URL}/edits/{slug}.html"
 
     # The real, capped count (see capped_edit_cards/MAX_PRODUCTS_PER_EDIT) -
@@ -1253,7 +1299,8 @@ def render_themed_edit_page(theme, products):
     cards_to_render, variant_counts = capped_edit_cards(theme, products)
     n, _makers = edit_totals(theme, cards_to_render)
     noun_phrase = theme.get("description_noun") or f"{title.lower()}{'' if title.lower().endswith('s') else 's'}"   # "wood" is a material, not a plural: "pieces in wood"
-    description = _meta_description(f"A curated Edit of {n} {noun_phrase} from makers. {theme['intro']}")
+    description = _meta_description(theme.get("description")
+                                    or f"A curated Edit of {n} {noun_phrase} from makers. {theme['intro']}")
 
     picks = _resolve_carousel_picks(theme, cards_to_render) if EDIT_PAGE_BANNER else []
     carousel_html = _render_carousel(picks)
@@ -1276,6 +1323,9 @@ def render_themed_edit_page(theme, products):
             browse_slug, noun = EDIT_BROWSE_LINKS[slug]
             body += f'\n  <p class="edit-see-all"><a href="/work/{browse_slug}.html">See all {noun} &rarr;</a></p>'
             body += _edit_notes_html(products, browse_slug, noun, len(cards_to_render), title)
+        if theme.get("more_link"):
+            href, label = theme["more_link"]
+            body += f'\n  <div class="edit-more-row"><a href="{html.escape(href)}">{html.escape(label)}</a></div>'
     else:
         body = '<p class="empty-state">Check back soon - new pieces are added here as they are found.</p>'
 

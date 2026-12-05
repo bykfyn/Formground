@@ -440,7 +440,7 @@ def render_edits_index(themes_data, order=None):
         themed_tiles.append((edit_date(theme["slug"]), theme["title"], f"""
       <figure class="edit-feature">
         <a class="edit-link" href="/edits/{theme['slug']}.html" aria-label="Browse {html.escape(theme['title'])}">
-          <span class="edit-row"><span class="edit-title">{html.escape(theme['title'])}</span><span class="edit-kind">{theme_category(theme)}</span></span>
+          <span class="edit-row"><span class="edit-title">{html.escape(theme['title'])}</span><span class="edit-kind">{theme.get("kind") or theme_category(theme)}</span></span>
           <span class="edit-photo">{image_tag}</span>
         </a>{details}
       </figure>"""))
