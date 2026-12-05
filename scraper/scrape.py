@@ -6412,6 +6412,10 @@ def extract_shopify(brand):
         # confirmed live 2026-10-09: the glass shade titled "(僅適用於MOGU檯燈)" = "only fits the MOGU lamp" is a
         # replacement part (the shop also has a spare-parts collection), not a standalone piece
         raw_products = [p for p in raw_products if "僅適用" not in p["title"]]
+    if brand["name"] == "Tiptoe":
+        # 2026-12-05: "imparfaits" listings are seconds, sold off and then removed (all 29 we had stored were gone), so
+        # they are not listed; the word is in the page address, not always in the title
+        raw_products = [p for p in raw_products if "imparfait" not in f"{p.get('handle', '')} {p['title']}".lower()]
     if brand["name"] == "Woud":
         # Confirmed live 2026-09-29: "Arc leg (Coffee table)"/"Arc leg
         # (Side table)" are single replacement legs sold on their own

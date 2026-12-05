@@ -430,6 +430,8 @@ THEMES = [
             "table for the long dark evenings. Every product links straight to "
             "the maker's own site."
         ),
+        # the Utilitario Mexicano candelabra's page is gone (2026-12-05, user's pick of replacement)
+        "swap": [(("Utilitario Mexicano", "CANDELABRO ALTA TENSIÓN"), ("Mass Productions", "Pinci Candle Holder"))],
         "hero_image": ("Buro Berger", "Candle Holder Cassata"),  # the whole piece on white (the Ljusstake photo is cut off at the top, 2026-10-11)
     },
     {
