@@ -182,6 +182,17 @@ def load_countries():
     return {b["name"]: b["country"] for b in brands if b.get("country")}
 
 
+def load_maker_places():
+    """
+    Where a maker can be found by place, for the filter box on makers.html: "city" is where the studio is based,
+    "showroom" a city where the maker has its own space open to the public (not a retailer's, not trade-only).
+    Neither is shown on the card.
+    """
+    brands = json.loads(BRANDS_PATH.read_text())
+    places = {b["name"]: " ".join(v for v in (b.get("city"), b.get("showroom")) if v) for b in brands}
+    return {name: value for name, value in places.items() if value}
+
+
 def load_hidden_brands():
     """
     A brand marked "hidden": true keeps its data and keeps being
@@ -1059,7 +1070,8 @@ DIRECTORY_FILTER_JS = """
       // .maker-grid > a, so Promotions cards were never actually
       // filtered (2026-09-28 finding).
       document.querySelectorAll(".maker-grid > a, .promo-card").forEach(function (card) {
-        var textMatch = !q || card.textContent.toLowerCase().includes(q);
+        // data-places holds the maker's studio and showroom cities, searched but not shown
+        var textMatch = !q || (card.textContent + " " + (card.dataset.places || "")).toLowerCase().includes(q);
         var tierMatch = !activeTier || card.dataset.tier === activeTier;
         card.hidden = !(textMatch && tierMatch);
       });
@@ -1776,7 +1788,7 @@ def render_brand_page(brand, slug, brand_url, products, umbrellas, country=None,
 """
 
 
-def render_makers_index(brands_data):
+def render_makers_index(brands_data, places=None):
     # Deliberately no product count here - "brand is the minimum unit
     # of inclusion", equal weight regardless of catalog size, is a
     # core principle elsewhere on the site (dashed-border cards, no
@@ -1796,8 +1808,10 @@ def render_makers_index(brands_data):
         categories = " · ".join(umbrellas)
         country_html = html.escape(country) if country else "&nbsp;"
         image_tag = f'<img src="{html.escape(sized(image, CARD))}" alt="{html.escape(brand)}" loading="lazy">' if image else ""
+        found_in = (places or {}).get(brand)
+        places_attr = f' data-places="{html.escape(found_in)}"' if found_in else ""
         items += f"""
-      <a class="maker-card" href="/brands/{slug}.html" data-tier="{tier}">
+      <a class="maker-card" href="/brands/{slug}.html" data-tier="{tier}"{places_attr}>
         <div class="maker-card-hero">{image_tag}</div>
         <div class="maker-card-body">
           <span class="maker-name">{html.escape(brand)}</span>
@@ -2244,7 +2258,7 @@ def generate():
         tier = tiers.get(brand, "independent")
         makers_data.append((brand, slug, umbrellas, len(products), country, image, tier))
 
-    (DOCS_DIR / "makers.html").write_text(render_makers_index(makers_data))
+    (DOCS_DIR / "makers.html").write_text(render_makers_index(makers_data, load_maker_places()))
     for slug in RETIRED_CATEGORY_SLUGS:
         (DOCS_DIR / f"{slug}.html").write_text(render_category_redirect_stub(slug))
     # Numbered continuation pages (<brand>-2 ...) stay linked and crawlable but are left out of the sitemap, so it lists

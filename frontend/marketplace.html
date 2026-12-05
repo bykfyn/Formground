@@ -1581,7 +1581,8 @@
       // .maker-grid > a, so Promotions cards were never actually
       // filtered (2026-09-28 finding).
       document.querySelectorAll(".maker-grid > a, .promo-card").forEach(function (card) {
-        var textMatch = !q || card.textContent.toLowerCase().includes(q);
+        // data-places holds the maker's studio and showroom cities, searched but not shown
+        var textMatch = !q || (card.textContent + " " + (card.dataset.places || "")).toLowerCase().includes(q);
         var tierMatch = !activeTier || card.dataset.tier === activeTier;
         card.hidden = !(textMatch && tierMatch);
       });
