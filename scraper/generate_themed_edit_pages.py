@@ -480,7 +480,7 @@ THEMES = [
         "hero_image": ("Kalon", "Bough Table Round"),   # centred in its photo (the Divan Twin sat to the left, and its original is a 9 MB file)
         "picks": [
             ("Host & Toast", "Eld Chair (White Oak and Utility Leather)"),
-            ("Chatterton Studio", "Pyramid Chair"),
+            ("Yuxuan Huang", "Chair I"),
             ("Alexis & Ginger", "Reflection Table - Dyed Ash"),
             ("Grain", "Dish Side Table Walnut"),
             ("Deceres Studio", "Aequs Oak Accent Table"),
