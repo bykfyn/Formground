@@ -28,6 +28,7 @@ WHO RUNS THIS:
 """
 
 import datetime
+import functools
 import html
 import random
 import json
@@ -1585,9 +1586,20 @@ def tag_href(tag, country):
     return "/work.html?q=" + query.replace(" ", "+")
 
 
+@functools.lru_cache(maxsize=None)
+def maker_countries():
+    """Countries with at least one shown maker, or designer with their own works: the ones a country search finds."""
+    brands = json.loads(BRANDS_PATH.read_text())
+    return {part for b in brands if b.get("country") and not b.get("hidden")
+            for part in [b["country"], *b["country"].split(" / ")]}
+
+
 def tags_html(tags, country):
-    """The linked tag chips under a maker's or designer's name."""
-    return "".join(f'<a class="tag tag-link" href="{html.escape(tag_href(t, country))}">{html.escape(t)}</a>' for t in tags)
+    """The tag chips under a maker's or designer's name, linked. A country with no maker to show is a plain label, so
+    that no chip leads to an empty search."""
+    return "".join(
+        f'<span class="tag">{html.escape(t)}</span>' if t == country and t not in maker_countries() else
+        f'<a class="tag tag-link" href="{html.escape(tag_href(t, country))}">{html.escape(t)}</a>' for t in tags)
 
 
 def explore_layout(products, card_html, text_html, rest_html, total):

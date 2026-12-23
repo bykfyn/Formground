@@ -358,6 +358,36 @@ GEOGRAPHY_GROUPS = {
 }
 
 
+# "from <country>" works for EVERY country a maker is listed under, not only the ones above: it is what the country
+# tag on a maker or designer page sends (found 2026-12-23: only Sweden, Denmark, Norway, Finland, Italy and France
+# worked, so most of those tags led to an empty search). Only after "from", so that a name such as "India Mahdavi" or
+# "bone china" never turns into a country filter. A maker listed as "United States / Mexico" counts for both.
+COUNTRY_ALIASES = {"usa": "United States", "america": "United States", "uk": "United Kingdom",
+                   "holland": "Netherlands"}
+
+
+def _from_country_names(brand_countries: dict) -> dict:
+    names = {}
+    for value in set(brand_countries.values()):
+        for part in {value, *value.split(" / ")}:
+            names.setdefault(part.lower(), set()).add(value)
+    for alias, country in COUNTRY_ALIASES.items():
+        if country.lower() in names:
+            names[alias] = names[country.lower()]
+    return names
+
+
+FROM_COUNTRY = _from_country_names(BRAND_COUNTRIES)
+FROM_COUNTRY_PATTERN = re.compile(
+    r"\bfrom (?:the )?(" + "|".join(re.escape(n) for n in sorted(FROM_COUNTRY, key=len, reverse=True)) + r")(?![a-zà-ÿ])"
+) if FROM_COUNTRY else None
+
+
+def _from_country_phrases(stripped_query: str) -> list:
+    """The country names written after "from" in a query: "lamps from japan" -> ["japan"]."""
+    return FROM_COUNTRY_PATTERN.findall(stripped_query) if FROM_COUNTRY_PATTERN else []
+
+
 def _wanted_countries(stripped_query: str, llm_location) -> set:
     """
     Real countries (matching BRAND_COUNTRIES' own values) a query is
@@ -373,6 +403,8 @@ def _wanted_countries(stripped_query: str, llm_location) -> set:
     for word in re.findall(r"[a-zà-ÿ]+", stripped_query):
         if word in GEOGRAPHY_GROUPS:
             countries |= GEOGRAPHY_GROUPS[word]
+    for name in _from_country_phrases(stripped_query):
+        countries |= FROM_COUNTRY[name]
     if llm_location and isinstance(llm_location, str):
         loc = llm_location.strip().lower()
         if loc in GEOGRAPHY_GROUPS:
@@ -1628,6 +1660,8 @@ def _resolve_intent(raw_query: str, llm_intent: dict) -> dict:
         style_descriptors = intent.get("style_descriptors")
         if style_descriptors:
             matched_words = {w for w in re.findall(r"[a-zà-ÿ]+", stripped) if w in GEOGRAPHY_GROUPS}
+            for name in _from_country_phrases(stripped):
+                matched_words |= {name, f"from {name}", *name.split()}
             intent["style_descriptors"] = [
                 d for d in style_descriptors
                 if not (isinstance(d, str) and d.strip().lower() in matched_words)

@@ -327,6 +327,23 @@ class ResolveIntentTests(unittest.TestCase):
         resolved = qe._resolve_intent("a chair from Sweden", llm_intent)
         self.assertEqual(resolved["countries"], ["Sweden"])
 
+    def test_every_maker_country_works_after_from(self):
+        # The country tag on a maker page searches "from <country>" (2026-12-23: most returned nothing).
+        for country in set(qe.BRAND_COUNTRIES.values()):
+            for part in country.split(" / "):
+                wanted = qe._wanted_countries(f"from {part.lower()}", None)
+                self.assertIn(country, wanted, part)
+
+    def test_from_country_drops_the_echoed_style_words(self):
+        llm_intent = {"category": None, "style_descriptors": ["united states"]}
+        resolved = qe._resolve_intent("from united states", llm_intent)
+        self.assertIn("United States", resolved["countries"])
+        self.assertEqual(resolved["style_descriptors"], [])
+
+    def test_country_name_without_from_is_not_a_country_filter(self):
+        for query in ("india mahdavi", "bone china plate", "japan table"):
+            self.assertEqual(qe._wanted_countries(query, None), set(), query)
+
     def test_no_geography_word_leaves_intent_unchanged(self):
         llm_intent = {"category": "chair", "color": "red", "style_descriptors": []}
         self.assertEqual(qe._resolve_intent("a red chair", llm_intent), llm_intent)
