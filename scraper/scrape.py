@@ -6306,6 +6306,11 @@ WAVE1_SHOPIFY_KEEP = {
     # sells cookware, a cooler, collars/chains/hangers
     "Daniel Orozco Estudio": lambda p: not _title_has(
         p, "check presenter", "shaker", "napkin holder", "cookware", "cooler", "collar", "chain", "hanger", "coat & purse", "fos slabon"),
+    # ManyaMade (2026-12-28): every collection also lists each plate size, bowl and tray on its own (about 90 near-identical
+    # items); the collection set, mugs and one-off pieces are kept. Plates after other artists' paintings are left out.
+    "ManyaMade": lambda p: (("collection" not in p["title"].lower() or any(w in p["title"].lower() for w in ("dinnerware", "tableware", "mug")))
+        and not _title_has(p, "american gothic", "sunflowers", "great wave", "klimt",
+            "romantic kiss", "prymachenko")),
 }
 
 
@@ -6389,6 +6394,9 @@ def extract_shopify(brand):
         "Superlife": {"lampes": "Lamp", "lampe de table": "Table Lamp", "table basse": "Coffee Table",
                       "tables basses": "Coffee Table", "miroir": "Mirror", "décapsuleur": "Bottle Opener",
                       "shelf": "Shelving", "storage": "Storage", "side table": "Side Table"},
+        # the shop writes the same type several ways; its "Ceramic art" holds plates and tableware
+        "ManyaMade": {"plate": "Plate", "plates": "Plate", "dinnerware set": "Tableware", "mug": "Mug", "vase": "Vase",
+                      "teapot": "Teapot", "ceramic art": "Plate"},
     }.get(brand["name"])
     if translations is not None:
         for p in raw_products:
@@ -20009,6 +20017,7 @@ EXTRACTORS = {
     "Origin Made": extract_shopify,
     "Stem": extract_shopify,
     "Maha Alavi": extract_shopify,
+    "ManyaMade": extract_shopify,
     "Cuff Studio": extract_shopify,
     "Daniel Orozco Estudio": extract_shopify,
     "SKLO": extract_woocommerce,
