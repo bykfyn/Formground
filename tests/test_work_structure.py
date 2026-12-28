@@ -599,8 +599,9 @@ class StructureTests(unittest.TestCase):
         self.assertIn("How this Edit is chosen", vases)
         self.assertNotIn("Read the full buying guide", vases)
 
-    def test_operator_identity_is_on_about_contact_and_privacy(self):
-        for page in ("about", "contact", "privacy"):
+    def test_operator_identity_is_on_about_and_privacy(self):
+        # the contact page's company paragraph was removed at the user's request (2026-12-28)
+        for page in ("about", "privacy"):
             text = (DOCS / f"{page}.html").read_text()
             self.assertIn("Formground AB, Sweden", text, page)
             self.assertIn("info@formground.com", text, page)
